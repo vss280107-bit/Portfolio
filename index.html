@@ -986,5 +986,80 @@
   document.querySelectorAll('.stat-n[data-target]').forEach(e => co.observe(e));
 
 </script>
+
+<!-- ═══ CORNER GLOWS + CURSOR TRAIL: paste just above </body> ═══ -->
+<style>
+  .corner-glow{position:fixed;width:55vmax;height:55vmax;border-radius:50%;pointer-events:none;z-index:150;mix-blend-mode:screen;animation:glowDrift 9s ease-in-out infinite alternate}
+  .glow-tl{top:-28vmax;left:-28vmax;background:radial-gradient(circle,rgba(139,92,246,.55),transparent 68%)}
+  .glow-tr{top:-28vmax;right:-28vmax;background:radial-gradient(circle,rgba(6,182,212,.45),transparent 68%);animation-delay:-3s}
+  .glow-bl{bottom:-30vmax;left:-24vmax;background:radial-gradient(circle,rgba(236,72,153,.45),transparent 68%);animation-delay:-5s}
+  .glow-br{bottom:-30vmax;right:-24vmax;background:radial-gradient(circle,rgba(99,102,241,.45),transparent 68%);animation-delay:-7s}
+  @keyframes glowDrift{from{transform:scale(1);opacity:.65}to{transform:scale(1.18);opacity:1}}
+  #trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9000;mix-blend-mode:screen}
+  @media(max-width:768px){.corner-glow{opacity:.6;animation:none}}
+  @media(prefers-reduced-motion:reduce){.corner-glow{animation:none!important}#trail{display:none}}
+</style>
+
+<div class="corner-glow glow-tl" aria-hidden="true"></div>
+<div class="corner-glow glow-tr" aria-hidden="true"></div>
+<div class="corner-glow glow-bl" aria-hidden="true"></div>
+<div class="corner-glow glow-br" aria-hidden="true"></div>
+<canvas id="trail" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.getElementById('trail');
+  const ctx = cv.getContext('2d');
+  const LIFE = 700;                       // ms the colour stays: raise for a longer trail
+  const COLORS = [[139,92,246],[236,72,153],[6,182,212]];
+  let pts = [], running = false;
+
+  function resize() {
+    const d = window.devicePixelRatio || 1;
+    cv.width = innerWidth * d;
+    cv.height = innerHeight * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  // smoothly blend violet → pink → cyan over time
+  function colorAt(t) {
+    const p = (t / 900) % COLORS.length, i = Math.floor(p), f = p - i;
+    const a = COLORS[i], b = COLORS[(i + 1) % COLORS.length];
+    return a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',');
+  }
+
+  function draw() {
+    const now = performance.now();
+    pts = pts.filter(p => now - p.t < LIFE);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.lineCap = 'round';
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (b.t - a.t > 120) continue;      // don't join separate movements
+      const life = 1 - (now - b.t) / LIFE;
+      const c = colorAt(b.t);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = `rgba(${c},${life})`;
+      ctx.lineWidth = 2 + 12 * life;
+      ctx.shadowColor = `rgba(${c},${life})`;
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+    }
+    running = pts.length > 0;
+    if (running) requestAnimationFrame(draw);
+  }
+
+  addEventListener('pointermove', e => {
+    pts.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    if (!running) { running = true; requestAnimationFrame(draw); }
+  });
+})();
+</script>
+  
 </body>
 </html>
